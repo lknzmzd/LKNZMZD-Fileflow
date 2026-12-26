@@ -9,4 +9,4 @@ test('27 unique tools',()=>{const select=html.match(/<select id="tool">([\s\S]*?
 test('critical handlers present',()=>{for(const n of ['runFlow','recognizeStudio','exportAnnotation','exportScanner','professionalPDF'])assert.ok(js.includes('function '+n))});
 
 test('studio modules are loaded before core',()=>{for(const n of modules.slice(1)){assert.ok(html.indexOf('/src/'+n+'.js')<html.indexOf('/src/app.js'))}});
-test('modules define expected functions exactly once',()=>{for(const n of ['initScanner','runFlow','recognizeStudio','exportAnnotation']){assert.equal((js.match(new RegExp('function '+n+'\\\\(','g'))||[]).length,1)}});
+test('modules define expected functions exactly once',()=>{for(const n of ['initScanner','runFlow','recognizeStudio','exportAnnotation'])assert.equal(js.split('function '+n+'(').length-1,1)});
