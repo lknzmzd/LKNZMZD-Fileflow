@@ -1,0 +1,15 @@
+{
+  "name": "lknzmzd-fileflow",
+  "private": true,
+  "version": "0.19.0",
+  "description": "Static browser document tools with regression testing",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "playwright test",
+    "test:syntax": "for file in src/*.js; do node --check \"$file\" || exit 1; done"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "pdf-lib": "1.17.1"
+  }
+}
