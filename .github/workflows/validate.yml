@@ -11,4 +11,5 @@ jobs:
         with:
           node-version: '22'
       - run: for file in src/*.js; do node --check "$file" || exit 1; done
-      - run: node --test tests/static.test.mjs
+      - run: npm install --no-save --ignore-scripts pdf-lib@1.17.1
+      - run: node --test tests/*.test.mjs
