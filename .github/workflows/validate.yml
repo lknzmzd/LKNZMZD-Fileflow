@@ -3,13 +3,31 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  validate:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: for file in src/*.js; do node --check "$file" || exit 1; done
-      - run: npm install --no-save --ignore-scripts pdf-lib@1.17.1
-      - run: node --test tests/*.test.mjs
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run test:syntax
+      - run: npm test
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
