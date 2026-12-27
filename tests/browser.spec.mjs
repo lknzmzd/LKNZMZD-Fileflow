@@ -16,6 +16,7 @@ test('all tools render options without uncaught errors',async({page})=>{
 test('workflow editor creates and validates a step',async({page})=>{
  await page.goto('/?tool=pipeline');
  await expect(page.locator('#flowSteps')).toBeAttached();
+ await expect(page.locator('#workPanel')).toBeVisible();
  await expect(page.locator('#flowAdd')).toBeVisible();
  await page.locator('#flowType').selectOption('rotate');
  await page.locator('#flowAdd').click();
