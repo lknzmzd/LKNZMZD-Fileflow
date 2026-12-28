@@ -38,3 +38,40 @@ test('file selection updates workspace and clearing resets it',async({page})=>{
  await page.locator('#clear').click();
  await expect(page.locator('#statFiles')).toHaveText('0');
 });
+
+test('merge exports a valid combined PDF with correct page count',async({page})=>{
+ const {PDFDocument}=await import('pdf-lib');
+ const make=async(count)=>{const pdf=await PDFDocument.create();for(let i=0;i<count;i++)pdf.addPage([300,400]);return Buffer.from(await pdf.save())};
+ await page.goto('/?tool=merge');
+ await page.locator('#pick').setInputFiles([
+  {name:'first.pdf',mimeType:'application/pdf',buffer:await make(2)},
+  {name:'second.pdf',mimeType:'application/pdf',buffer:await make(3)}
+ ]);
+ const downloadPromise=page.waitForEvent('download');
+ await page.locator('#run').click();
+ const download=await downloadPromise;
+ expect(download.suggestedFilename()).toBe('fileflow.pdf');
+ const data=await download.createReadStream();const chunks=[];for await(const chunk of data)chunks.push(chunk);
+ const result=await PDFDocument.load(Buffer.concat(chunks));
+ expect(result.getPageCount()).toBe(5);
+ await expect(page.locator('#status')).toContainText('Finished');
+});
+test('extract page range exports selected pages only',async({page})=>{
+ const {PDFDocument}=await import('pdf-lib');const input=await PDFDocument.create();
+ for(let i=0;i<4;i++)input.addPage([300+i*10,400]);
+ await page.goto('/?tool=split');
+ await page.locator('#pick').setInputFiles({name:'input.pdf',mimeType:'application/pdf',buffer:Buffer.from(await input.save())});
+ await page.locator('#pages').fill('2,4');
+ const pending=page.waitForEvent('download');await page.locator('#run').click();
+ const dl=await pending;const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
+ const output=await PDFDocument.load(Buffer.concat(chunks));
+ expect(output.getPageCount()).toBe(2);
+ expect(output.getPages().map(p=>p.getWidth())).toEqual([310,330]);
+});
+test('rejects invalid PDF content without downloading',async({page})=>{
+ await page.goto('/?tool=merge');
+ await page.locator('#pick').setInputFiles({name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a pdf')});
+ await page.locator('#run').click();
+ await expect(page.locator('#status')).toContainText('Invalid PDF header');
+ await expect(page.locator('#outputShelf')).toBeHidden();
+});
