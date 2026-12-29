@@ -111,3 +111,29 @@ test('scanner ZIP export includes enhanced JPEG image',async({page})=>{
  const jpg=await zip.file('scan-001.jpg').async('uint8array');
  expect(Array.from(jpg.slice(0,3))).toEqual([255,216,255]);
 });
+
+test('annotation text export creates a valid PDF with an image overlay',async({page})=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib');
+ const source=await PDFDocument.create();source.addPage([300,400]);
+ await page.goto('/?tool=annotate');
+ await page.locator('#pick').setInputFiles({name:'annotation-input.pdf',mimeType:'application/pdf',buffer:Buffer.from(await source.save())});
+ await page.locator('#annLoad').click();
+ await expect(page.locator('#annInfo')).toContainText('Page 1 / 1',{timeout:20000});
+ await page.locator('#annMode').selectOption('text');
+ await page.locator('#annText').fill('REVIEWED');
+ const layer=page.locator('#annLayer');
+ const bounds=await layer.boundingBox();expect(bounds).not.toBeNull();
+ await page.mouse.move(bounds.x+bounds.width*.25,bounds.y+bounds.height*.3);
+ await page.mouse.down();await page.mouse.up();
+ const pending=page.waitForEvent('download');await page.locator('#run').click();
+ const dl=await pending;expect(dl.suggestedFilename()).toBe('annotated.pdf');
+ const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
+ const output=await PDFDocument.load(Buffer.concat(chunks));
+ expect(output.getPageCount()).toBe(1);
+ const resources=output.getPage(0).node.Resources();
+ expect(resources).toBeDefined();
+ const xobjects=resources.lookup(PDFName.of('XObject'));
+ expect(xobjects).toBeDefined();
+ expect(xobjects.keys().length).toBeGreaterThan(0);
+ await expect(page.locator('#status')).toContainText('Finished');
+});
