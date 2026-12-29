@@ -75,3 +75,39 @@ test('rejects invalid PDF content without downloading',async({page})=>{
  await expect(page.locator('#status')).toContainText('Invalid PDF header');
  await expect(page.locator('#outputShelf')).toBeHidden();
 });
+
+test('scanner exports real multi-page PDF from generated images',async({page})=>{
+ const {PDFDocument}=await import('pdf-lib');
+ await page.goto('/?tool=scanner');
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=120;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,80,120);ctx.fillStyle='black';ctx.fillRect(10,10,50,40);return c.toDataURL('image/png').split(',')[1]});
+ const buffer=Buffer.from(png,'base64');
+ await page.locator('#pick').setInputFiles([
+  {name:'scan-one.png',mimeType:'image/png',buffer},
+  {name:'scan-two.png',mimeType:'image/png',buffer}
+ ]);
+ await expect(page.locator('#statFiles')).toHaveText('2');
+ await page.locator('#scanRotation').selectOption('90');
+ await page.locator('#scanFilter').selectOption('gray');
+ const pending=page.waitForEvent('download');await page.locator('#run').click();
+ const dl=await pending;expect(dl.suggestedFilename()).toBe('scanned-document.pdf');
+ const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
+ const output=await PDFDocument.load(Buffer.concat(chunks));
+ expect(output.getPageCount()).toBe(2);
+ expect(output.getPage(0).getWidth()).toBeGreaterThan(output.getPage(0).getHeight());
+ expect(output.getPage(1).getHeight()).toBeGreaterThan(output.getPage(1).getWidth());
+ await expect(page.locator('#status')).toContainText('Finished');
+});
+test('scanner ZIP export includes enhanced JPEG image',async({page})=>{
+ const JSZip=(await import('jszip')).default;
+ await page.goto('/?tool=scanner');
+ const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=50;c.height=70;c.getContext('2d').fillRect(5,5,20,20);return c.toDataURL('image/png').split(',')[1]});
+ await page.locator('#pick').setInputFiles({name:'scan.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await page.locator('#scanOutput').selectOption('zip');
+ const pending=page.waitForEvent('download');await page.locator('#run').click();
+ const dl=await pending;expect(dl.suggestedFilename()).toBe('enhanced-scans.zip');
+ const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
+ const zip=await JSZip.loadAsync(Buffer.concat(chunks));
+ expect(Object.keys(zip.files)).toEqual(['scan-001.jpg']);
+ const jpg=await zip.file('scan-001.jpg').async('uint8array');
+ expect(Array.from(jpg.slice(0,3))).toEqual([255,216,255]);
+});
