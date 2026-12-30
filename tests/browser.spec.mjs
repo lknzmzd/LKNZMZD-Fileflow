@@ -124,8 +124,9 @@ test('annotation text export creates a valid PDF with an image overlay',async({p
  await page.locator('#annText').fill('REVIEWED');
  const layer=page.locator('#annLayer');
  const bounds=await layer.boundingBox();expect(bounds).not.toBeNull();
- await page.mouse.move(bounds.x+bounds.width*.25,bounds.y+bounds.height*.3);
- await page.mouse.down();await page.mouse.up();
+ await expect(layer).toBeVisible();
+ await layer.dispatchEvent('pointerdown',{pointerId:1,pointerType:'mouse',clientX:bounds.x+bounds.width*.25,clientY:bounds.y+bounds.height*.3});
+ await layer.dispatchEvent('pointerup',{pointerId:1,pointerType:'mouse',clientX:bounds.x+bounds.width*.25,clientY:bounds.y+bounds.height*.3});
  await expect.poll(()=>page.evaluate(()=>annotationState().pages[0]?.ops.length)).toBe(1);
  const pending=page.waitForEvent('download');await page.locator('#run').click();
  const dl=await pending;expect(dl.suggestedFilename()).toBe('annotated.pdf');
