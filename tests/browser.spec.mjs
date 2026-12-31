@@ -139,3 +139,31 @@ test('annotation text export creates a valid PDF with an image overlay',async({p
  expect(xobjects.keys().length).toBeGreaterThan(0);
  await expect(page.locator('#status')).toContainText('Finished');
 });
+
+test('annotation undo redo and clear prevent exporting an empty document',async({page})=>{
+ const {PDFDocument}=await import('pdf-lib');
+ const source=await PDFDocument.create();source.addPage([300,400]);
+ await page.goto('/?tool=annotate');
+ await page.locator('#pick').setInputFiles({name:'undo.pdf',mimeType:'application/pdf',buffer:Buffer.from(await source.save())});
+ await page.locator('#annLoad').click();
+ await expect(page.locator('#annInfo')).toContainText('Page 1 / 1',{timeout:20000});
+ await page.waitForFunction(()=>!loading);
+ await page.locator('#annMode').selectOption('text');
+ await page.locator('#annText').fill('FIRST');
+ await page.locator('#annLayer').click({position:{x:50,y:50}});
+ const counts=()=>page.evaluate(()=>{const p=annotationState().pages[0];return [p.ops.length,p.redo.length]});
+ await expect.poll(counts).toEqual([1,0]);
+ await page.locator('#annUndo').click();
+ await expect.poll(counts).toEqual([0,1]);
+ await page.locator('#annRedo').click();
+ await expect.poll(counts).toEqual([1,0]);
+ await page.locator('#annUndo').click();
+ await page.locator('#annText').fill('REPLACEMENT');
+ await page.locator('#annLayer').click({position:{x:65,y:65}});
+ await expect.poll(counts).toEqual([1,0]);
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('#annClear').click();
+ await expect.poll(counts).toEqual([0,0]);
+ await page.locator('#run').click();
+ await expect(page.locator('#status')).toContainText('Load a PDF and add annotations first');
+});
