@@ -167,3 +167,29 @@ test('annotation undo redo and clear prevent exporting an empty document',async(
  await page.locator('#run').click();
  await expect(page.locator('#status')).toContainText('Load a PDF and add annotations first');
 });
+
+test('OCR review exports corrected text while preserving original word geometry',async({page})=>{
+ await page.goto('/?tool=ocrstudio');
+ await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=80;canvas.height=40;
+  canvas.getContext('2d').fillRect(5,5,20,10);
+  canvas.toBlob(image=>{
+   ocrState().pages=[{text:'Original text',confidence:82,words:[{text:'Original',confidence:82,bbox:{x0:5,y0:5,x1:50,y1:25}}],width:80,height:40,image}];
+   drawOCRReview();
+  },'image/jpeg');
+ });
+ await expect(page.locator('#ocrReview textarea')).toHaveValue('Original text');
+ await page.locator('#ocrReview textarea').fill('Corrected text');
+ await page.locator('#ocrFind').fill('corrected');
+ await expect(page.locator('#ocrMatches')).toContainText('1 matching pages');
+ const pending=page.waitForEvent('download');await page.locator('#ocrTxt').click();
+ const dl=await pending;expect(dl.suggestedFilename()).toBe('reviewed-ocr.txt');
+ const chunks=[];for await(const chunk of await dl.createReadStream())chunks.push(chunk);
+ expect(Buffer.concat(chunks).toString('utf8')).toContain('Corrected text');
+ const jsonPending=page.waitForEvent('download');await page.locator('#ocrJson').click();
+ const jsonDownload=await jsonPending;const jsonChunks=[];for await(const chunk of await jsonDownload.createReadStream())jsonChunks.push(chunk);
+ const parsed=JSON.parse(Buffer.concat(jsonChunks).toString('utf8'));
+ expect(parsed[0].text).toBe('Corrected text');
+ expect(parsed[0].words[0].text).toBe('Original');
+ expect(parsed[0]).not.toHaveProperty('image');
+});
