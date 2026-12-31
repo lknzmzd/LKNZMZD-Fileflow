@@ -179,6 +179,7 @@ test('OCR review exports corrected text while preserving original word geometry'
   },'image/jpeg');
  });
  await expect(page.locator('#ocrReview textarea')).toHaveValue('Original text');
+ await expect(page.locator('#ocrReview')).toContainText('Corrections apply to TXT and JSON exports.');
  await page.locator('#ocrReview textarea').fill('Corrected text');
  await page.locator('#ocrFind').fill('corrected');
  await expect(page.locator('#ocrMatches')).toContainText('1 matching pages');
