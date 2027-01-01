@@ -203,3 +203,17 @@ test('OCR review exports corrected text while preserving original word geometry'
  expect(content).toBeDefined();
  await expect(page.locator('#status')).toContainText('1 corrected pages');
 });
+
+test('OCR searchable export rejects oversized corrected text instead of silently truncating',async({page})=>{
+ await page.goto('/?tool=ocrstudio');
+ await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=80;canvas.height=40;
+  canvas.toBlob(image=>{ocrState().pages=[{text:'Original',confidence:90,words:[{text:'Original',confidence:90,bbox:{x0:1,y0:1,x1:50,y1:20}}],width:80,height:40,image}];drawOCRReview()},'image/jpeg');
+ });
+ await expect(page.locator('#ocrPdf')).toBeEnabled();
+ await page.locator('#ocrReview textarea').fill('corrected '.repeat(4000));
+ let downloaded=false;page.on('download',()=>downloaded=true);
+ await page.locator('#ocrPdf').click();
+ await expect(page.locator('#status')).toContainText('exceeds searchable layer capacity on page 1');
+ expect(downloaded).toBe(false);
+});
