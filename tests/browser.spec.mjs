@@ -179,7 +179,7 @@ test('OCR review exports corrected text while preserving original word geometry'
   },'image/jpeg');
  });
  await expect(page.locator('#ocrReview textarea')).toHaveValue('Original text');
- await expect(page.locator('#ocrReview')).toContainText('Corrections apply to TXT and JSON exports.');
+ await expect(page.locator('#ocrReview')).toContainText('Corrections apply to TXT, JSON and searchable PDF exports.');
  await page.locator('#ocrReview textarea').fill('Corrected text');
  await page.locator('#ocrFind').fill('corrected');
  await expect(page.locator('#ocrMatches')).toContainText('1 matching pages');
@@ -193,4 +193,13 @@ test('OCR review exports corrected text while preserving original word geometry'
  expect(parsed[0].text).toBe('Corrected text');
  expect(parsed[0].words[0].text).toBe('Original');
  expect(parsed[0]).not.toHaveProperty('image');
+ const pdfPending=page.waitForEvent('download');await page.locator('#ocrPdf').click();
+ const pdfDownload=await pdfPending;expect(pdfDownload.suggestedFilename()).toBe('searchable-scan.pdf');
+ const pdfChunks=[];for await(const chunk of await pdfDownload.createReadStream())pdfChunks.push(chunk);
+ const {PDFDocument}=await import('pdf-lib');
+ const pdf=await PDFDocument.load(Buffer.concat(pdfChunks));
+ expect(pdf.getPageCount()).toBe(1);
+ const content=pdf.getPage(0).node.Contents();
+ expect(content).toBeDefined();
+ await expect(page.locator('#status')).toContainText('1 corrected pages');
 });
